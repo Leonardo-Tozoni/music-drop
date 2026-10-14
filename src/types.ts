@@ -9,6 +9,9 @@ export interface Track {
   status: 'pending' | 'ready' | 'error'
   error_msg: string | null
   chords: string
+  // Optional until supabase/migrations/002_lyrics.sql has been run
+  lyrics?: string | null
+  lyrics_offset_ms?: number
   created_at: string
 }
 

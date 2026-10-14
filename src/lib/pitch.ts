@@ -14,6 +14,7 @@ let source: MediaElementAudioSourceNode | null = null
 let stretch: StretchNode | null = null
 let stretchPromise: Promise<StretchNode> | null = null
 let attached: HTMLMediaElement | null = null
+let shifting = false
 
 let libPromise: Promise<typeof import('signalsmith-stretch')> | null = null
 const loadLib = () => (libPromise ??= import('signalsmith-stretch'))
@@ -60,6 +61,7 @@ export async function setPitch(audio: HTMLMediaElement, semitones: number) {
   if (!ctx || !source || !stretch) return
 
   source.disconnect()
+  shifting = semitones !== 0
   if (semitones === 0) {
     // Bypass at 0 so the original sound has no processing or latency
     source.connect(ctx.destination)
@@ -68,4 +70,9 @@ export async function setPitch(audio: HTMLMediaElement, semitones: number) {
     source.connect(stretch)
     stretch.schedule({ active: true, semitones, ...FORMANT })
   }
+}
+
+/** How far the heard audio lags behind audio.currentTime (seconds); 0 when not shifting. */
+export async function getPitchLatency() {
+  return shifting && stretch ? stretch.latency() : 0
 }

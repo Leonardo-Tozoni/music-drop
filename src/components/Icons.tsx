@@ -50,3 +50,12 @@ export function MenuIcon(props: IconProps) {
 export function CloseIcon(props: IconProps) {
   return <Svg {...props}><path {...stroke} d="M6 6l12 12M18 6L6 18" /></Svg>
 }
+
+export function MicIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path {...stroke} d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" />
+    </Svg>
+  )
+}

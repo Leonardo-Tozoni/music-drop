@@ -2,12 +2,15 @@ import { useRef, useState, useEffect } from 'react'
 import type { Track } from '../types'
 import { preloadPitch, setPitch } from '../lib/pitch'
 import { formatSemitones, transposeKey } from '../lib/transpose'
-import { NextIcon, PauseIcon, PlayIcon, PrevIcon, VolumeHighIcon, VolumeLowIcon, VolumeMuteIcon } from './Icons'
+import { MicIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, VolumeHighIcon, VolumeLowIcon, VolumeMuteIcon } from './Icons'
+import LyricsPanel from './LyricsPanel'
 
 const MAX_SHIFT = 6
 const VOLUME_STORAGE_KEY = 'music-drop:volume'
 // Keep in sync with the mobile breakpoint in App.css
 const MOBILE_QUERY = '(max-width: 700px)'
+// Keep in sync with .volume-popover width on mobile
+const POPOVER_WIDTH = 48
 
 function loadVolume() {
   try {
@@ -48,11 +51,24 @@ export default function Player({
   const [duration, setDuration] = useState(0)
   const [volume, setVolume] = useState(loadVolume)
   const [muted, setMuted] = useState(false)
-  const [volumeOpen, setVolumeOpen] = useState(false)
+  // Screen position of the mobile volume pop-up; null while closed
+  const [volumePos, setVolumePos] = useState<{ right: number; bottom: number } | null>(null)
+  const volumeOpen = volumePos !== null
+  const [lyricsOpen, setLyricsOpen] = useState(false)
 
   useEffect(() => { onNextRef.current = onNext })
   useEffect(() => { semitonesRef.current = semitones })
   useEffect(() => { preloadPitch() }, [])
+
+  // The pop-up position is measured once; rotating the phone would leave it floating elsewhere
+  useEffect(() => {
+    if (!volumeOpen) return
+    // Not 'resize': mobile browsers fire it whenever the address bar shows or hides
+    const orientation = window.matchMedia('(orientation: portrait)')
+    const close = () => setVolumePos(null)
+    orientation.addEventListener('change', close)
+    return () => orientation.removeEventListener('change', close)
+  }, [volumeOpen])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -125,9 +141,13 @@ export default function Player({
 
   // On mobile the slider is tucked into a pop-up so it doesn't crowd the player;
   // the icon opens it there and mutes on desktop, where the slider is always visible
-  const onVolumeIcon = () => {
-    if (window.matchMedia(MOBILE_QUERY).matches) setVolumeOpen((o) => !o)
-    else setMuted((m) => !m)
+  const onVolumeIcon = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!window.matchMedia(MOBILE_QUERY).matches) { setMuted((m) => !m); return }
+    if (volumePos) { setVolumePos(null); return }
+    // The pop-up is position: fixed and placed from the icon, so no ancestor's overflow
+    // (the player clips horizontally) can hide it, which happened on real phones
+    const r = e.currentTarget.getBoundingClientRect()
+    setVolumePos({ right: window.innerWidth - r.right - (POPOVER_WIDTH - r.width) / 2, bottom: window.innerHeight - r.top + 10 })
   }
 
   const progress = duration ? (currentTime / duration) * 100 : 0
@@ -137,6 +157,14 @@ export default function Player({
   return (
     <div className="player">
       <audio ref={audioRef} crossOrigin="anonymous" />
+      {lyricsOpen && (
+        <LyricsPanel
+          track={track}
+          audio={audioRef.current}
+          semitones={semitones}
+          onClose={() => setLyricsOpen(false)}
+        />
+      )}
       <div className="player-info">
         <div className="player-name">{track.name}</div>
         <div className="player-meta">{track.band} · {track.key}</div>
@@ -163,7 +191,7 @@ export default function Player({
           <span className="time">{formatTime(duration)}</span>
           <div className={`volume-control${volumeOpen ? ' open' : ''}`}>
             {/* Swallows the tap that closes the pop-up so it can't start another song */}
-            {volumeOpen && <div className="volume-backdrop" onClick={() => setVolumeOpen(false)} />}
+            {volumeOpen && <div className="volume-backdrop" onClick={() => setVolumePos(null)} />}
             <button
               className="ctrl-btn volume-btn"
               onClick={onVolumeIcon}
@@ -172,7 +200,7 @@ export default function Player({
             >
               {muted || volume === 0 ? <VolumeMuteIcon /> : volume < 0.5 ? <VolumeLowIcon /> : <VolumeHighIcon />}
             </button>
-            <div className="volume-popover">
+            <div className="volume-popover" style={volumePos ?? undefined}>
               <input
                 type="range"
                 className="seek-bar volume-bar"
@@ -189,6 +217,14 @@ export default function Player({
         </div>
       </div>
       <div className="player-right">
+        <button
+          className={`ctrl-btn lyrics-btn${lyricsOpen ? ' active' : ''}`}
+          onClick={() => setLyricsOpen((o) => !o)}
+          title={lyricsOpen ? 'Fechar letra' : 'Ver letra'}
+          aria-pressed={lyricsOpen}
+        >
+          <MicIcon />
+        </button>
         <div className="pitch-control">
           <span className="pitch-label">Tom</span>
           <button

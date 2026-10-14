@@ -755,13 +755,104 @@
 .chord-link.has-chords { opacity: 1; color: var(--primary); }
 .chord-link:hover { opacity: 1; background: var(--surface-hover); color: var(--text); }
 
-/* ── Player right column: pitch ── */
+/* ── Player right column: lyrics + pitch ── */
 .player-right {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
   min-width: 0;
+}
+.lyrics-btn.active { color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+
+/* ── Lyrics panel ── */
+.lyrics-panel {
+  position: fixed;
+  top: 60px;
+  right: 0;
+  bottom: 80px;
+  width: min(400px, 100%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.4);
+}
+.lyrics-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.lyrics-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lyrics-title strong, .lyrics-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyrics-title span { font-size: 12px; color: var(--text-muted); }
+.lyrics-close { display: flex; }
+.lyrics-offset {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.lyrics-offset span { min-width: 38px; text-align: center; }
+.lyrics-offset button {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.lyrics-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 20px 40vh;
+  overscroll-behavior: contain;
+}
+.lyrics-line {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 6px 0;
+  color: var(--text);
+}
+.lyrics-line.synced {
+  color: var(--text-muted);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: color 0.2s, opacity 0.2s, transform 0.2s;
+  transform-origin: left center;
+}
+.lyrics-line.synced.past { opacity: 0.35; }
+.lyrics-line.synced:hover { opacity: 0.85; }
+/* Solid color first: gradient text is a bonus where background-clip: text works */
+.lyrics-line.synced.active {
+  opacity: 1;
+  transform: scale(1.04);
+  color: var(--accent-light);
+  text-shadow: 0 0 18px rgba(var(--accent-rgb), 0.35);
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .lyrics-line.synced.active {
+    background: var(--gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    width: fit-content;
+  }
+}
+.lyrics-status { color: var(--text-muted); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.lyrics-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-hover);
 }
 .volume-control {
   display: flex;
@@ -1154,7 +1245,7 @@
   .player {
     height: auto;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    grid-template-areas: "progress progress progress" "pitch controls .";
+    grid-template-areas: "progress progress progress" "pitch controls lyrics";
     padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
     gap: 6px 8px;
     /* backdrop-filter would make the player the containing block of the fixed
@@ -1168,17 +1259,21 @@
   .player-progress { grid-area: progress; width: 100%; }
   .pitch-control { grid-area: pitch; justify-content: flex-start; gap: 4px; }
   .pitch-label, .pitch-value small { display: none; }
+  .lyrics-btn { grid-area: lyrics; justify-self: end; }
+
+  /* Full screen under the player, which stays on top for play/pause and seeking */
+  .lyrics-panel { top: 0; bottom: 0; width: 100%; border-left: none; padding-bottom: 104px; background: var(--bg); backdrop-filter: none; }
+  .lyrics-line { font-size: 22px; }
 
   .player-progress .volume-control { position: relative; left: auto; margin-left: 2px; }
   .volume-popover {
     display: none;
-    position: absolute;
-    bottom: calc(100% + 10px);
-    left: 50%;
+    /* right/bottom come from Player.tsx, measured from the volume icon */
+    position: fixed;
     width: 48px;
     height: 170px;
-    margin-left: -24px;
     justify-content: center;
+    align-items: center;
     border-radius: 24px;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -1196,3 +1291,43 @@
   .event-card { grid-template-columns: 44px 1fr; }
   .event-vote-summary { grid-column: 2; flex-direction: row; align-items: center; justify-content: flex-start; }
 }
+
+/* ── Manual lyrics sync ── */
+.lyrics-sync-btn {
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.lyrics-sync-btn:hover { color: var(--text); border-color: var(--accent); }
+.lyrics-sync {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 0;
+}
+.lyrics-sync-text {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.lyrics-sync-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 40vh; }
+.lyrics-sync-bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px 0 16px;
+}
+.lyrics-sync-bar > * { flex: 1; padding: 12px; }
+.lyrics-sync-mark { flex: 2; font-size: 16px; font-weight: 700; }
+.lyrics-sync-mark small { font-weight: 400; opacity: 0.8; margin-left: 4px; }
