@@ -72,6 +72,23 @@ export async function setPitch(audio: HTMLMediaElement, semitones: number) {
   }
 }
 
+/** Whether this element plays through Web Audio, which mobile browsers freeze in the background. */
+export const isPitchRouted = (audio: HTMLMediaElement) => attached === audio
+
+/**
+ * Detaches the element from the graph so another one can take its place. The element itself
+ * stays bound to the AudioContext forever (createMediaElementSource can't be undone), so it
+ * must be discarded afterwards.
+ */
+export function releasePitch(audio: HTMLMediaElement) {
+  if (attached !== audio) return
+  source?.disconnect()
+  source = null
+  attached = null
+  shifting = false
+  stretch?.schedule({ active: false })
+}
+
 /** How far the heard audio lags behind audio.currentTime (seconds); 0 when not shifting. */
 export async function getPitchLatency() {
   return shifting && stretch ? stretch.latency() : 0

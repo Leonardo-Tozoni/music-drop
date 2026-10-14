@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from 'react'
 import type { Track } from '../types'
-import { preloadPitch, setPitch } from '../lib/pitch'
+import { isPitchRouted, preloadPitch, releasePitch, setPitch } from '../lib/pitch'
+import logo from '../assets/logo.png'
 import { formatSemitones, transposeKey } from '../lib/transpose'
 import type { RepeatMode } from '../lib/queue'
 import {
@@ -43,10 +44,11 @@ interface Props {
   onToggleShuffle: () => void
 }
 
+// Says what is on now (the icon alone barely tells "all" from "one"); a tap moves to the next mode
 const REPEAT_TITLES: Record<RepeatMode, string> = {
-  off: 'Repetir repertório',
-  all: 'Repetir música',
-  one: 'Não repetir',
+  off: 'Repetir: desligado',
+  all: 'Repetir: repertório',
+  one: 'Repetir: esta música',
 }
 
 function formatTime(s: number) {
@@ -62,10 +64,16 @@ export default function Player({
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const onNextRef = useRef(onNext)
+  const onPrevRef = useRef(onPrev)
   const semitonesRef = useRef(semitones)
+  // Bumped to swap in a fresh <audio> element (see the loading effect)
+  const [audioKey, setAudioKey] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  // Which song `duration` belongs to
+  const [durationUrl, setDurationUrl] = useState('')
+  const loadingUrlRef = useRef('')
   const [volume, setVolume] = useState(loadVolume)
   const [muted, setMuted] = useState(false)
   // Screen position of the mobile volume pop-up; null while closed
@@ -74,6 +82,7 @@ export default function Player({
   const [lyricsOpen, setLyricsOpen] = useState(false)
 
   useEffect(() => { onNextRef.current = onNext })
+  useEffect(() => { onPrevRef.current = onPrev })
   useEffect(() => { semitonesRef.current = semitones })
   useEffect(() => { preloadPitch() }, [])
 
@@ -92,12 +101,12 @@ export default function Player({
     if (!audio) return
     audio.volume = volume
     audio.muted = muted
-  }, [volume, muted])
+  }, [volume, muted, audioKey])
 
   // With loop set the element restarts by itself and never fires 'ended'
   useEffect(() => {
     if (audioRef.current) audioRef.current.loop = loop
-  }, [loop])
+  }, [loop, audioKey])
 
   // Pitch can also change from the chord sheet while this track plays
   useEffect(() => {
@@ -107,34 +116,97 @@ export default function Player({
   useEffect(() => {
     const audio = audioRef.current
     if (!audio) return
+    // Mobile browsers freeze Web Audio when the screen locks, and an element routed through it
+    // can never go back to plain playback. A song in the original key gets a fresh element
+    // instead, so it keeps playing in the background; this effect then runs again for it.
+    if (semitonesRef.current === 0 && isPitchRouted(audio)) {
+      releasePitch(audio)
+      setAudioKey((k) => k + 1)
+      return
+    }
     audio.src = audioUrl
+    loadingUrlRef.current = audioUrl
     setCurrentTime(0)
     setDuration(0)
     setPitch(audio, semitonesRef.current)
-    audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
-  }, [audioUrl])
+    audio.play().catch(() => { /* autoplay blocked; the play button still works */ })
+  }, [audioUrl, audioKey])
 
   useEffect(() => {
     const audio = audioRef.current
     if (!audio) return
-    const onTimeUpdate = () => setCurrentTime(audio.currentTime)
-    const onLoaded = () => setDuration(audio.duration)
-    const onEnded = () => { setPlaying(false); onNextRef.current() }
-    audio.addEventListener('timeupdate', onTimeUpdate)
-    audio.addEventListener('loadedmetadata', onLoaded)
-    audio.addEventListener('ended', onEnded)
-    return () => {
-      audio.removeEventListener('timeupdate', onTimeUpdate)
-      audio.removeEventListener('loadedmetadata', onLoaded)
-      audio.removeEventListener('ended', onEnded)
+    const session = 'mediaSession' in navigator ? navigator.mediaSession : null
+    // Keeps the lock screen's progress bar in step; it extrapolates from here while playing
+    const syncPosition = () => {
+      if (!session || !Number.isFinite(audio.duration)) return
+      try {
+        session.setPositionState({
+          duration: audio.duration,
+          position: Math.min(audio.currentTime, audio.duration),
+          playbackRate: audio.playbackRate,
+        })
+      } catch { /* not supported */ }
     }
+    // Synced from the element so pauses from the OS (calls, lock screen, headphones) show up too
+    const onPlay = () => { setPlaying(true); if (session) session.playbackState = 'playing'; syncPosition() }
+    const onPause = () => { setPlaying(false); if (session) session.playbackState = 'paused'; syncPosition() }
+    const onTimeUpdate = () => setCurrentTime(audio.currentTime)
+    const onLoaded = () => {
+      setDuration(audio.duration)
+      setDurationUrl(loadingUrlRef.current)
+      syncPosition()
+    }
+    const onEnded = () => onNextRef.current()
+    const events: [string, () => void][] = [
+      ['play', onPlay], ['pause', onPause], ['timeupdate', onTimeUpdate],
+      ['loadedmetadata', onLoaded], ['seeked', syncPosition], ['ended', onEnded],
+    ]
+    for (const [name, fn] of events) audio.addEventListener(name, fn)
+    return () => {
+      for (const [name, fn] of events) audio.removeEventListener(name, fn)
+    }
+  }, [audioKey])
+
+  // Lock screen / notification card. Also marks the page as a media player, which makes the
+  // OS keep it alive in the background and lets it start the next song on its own
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.name,
+      artist: track.band,
+      artwork: [{ src: new URL(logo, location.href).href, type: 'image/png' }],
+    })
+  }, [track.name, track.band])
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return
+    const session = navigator.mediaSession
+    const handlers: [MediaSessionAction, MediaSessionActionHandler | null][] = [
+      ['play', () => { audioRef.current?.play().catch(() => {}) }],
+      ['pause', () => audioRef.current?.pause()],
+      ['seekto', (d) => { if (audioRef.current && d.seekTime != null) audioRef.current.currentTime = d.seekTime }],
+      // Without prev/next handlers iOS shows ±10s buttons in their place
+      ['previoustrack', hasPrev ? () => onPrevRef.current() : null],
+      ['nexttrack', hasNext ? () => onNextRef.current() : null],
+    ]
+    const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try { session.setActionHandler(action, handler) } catch { /* action not supported */ }
+    }
+    for (const [action, handler] of handlers) set(action, handler)
+    return () => { for (const [action] of handlers) set(action, null) }
+  }, [hasPrev, hasNext])
+
+  useEffect(() => () => {
+    if (!('mediaSession' in navigator)) return
+    navigator.mediaSession.metadata = null
+    navigator.mediaSession.playbackState = 'none'
   }, [])
 
   const togglePlay = () => {
     const audio = audioRef.current
     if (!audio) return
-    if (playing) { audio.pause(); setPlaying(false) }
-    else { audio.play(); setPlaying(true) }
+    if (audio.paused) audio.play().catch(() => {})
+    else audio.pause()
   }
 
   const seek = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -178,11 +250,13 @@ export default function Player({
 
   return (
     <div className="player">
-      <audio ref={audioRef} crossOrigin="anonymous" />
+      <audio key={audioKey} ref={audioRef} crossOrigin="anonymous" />
       {lyricsOpen && (
         <LyricsPanel
           track={track}
           audio={audioRef.current}
+          // Right after a song change the element still reports the previous song's length
+          duration={durationUrl === audioUrl ? duration : 0}
           semitones={semitones}
           onClose={() => setLyricsOpen(false)}
         />
@@ -210,9 +284,9 @@ export default function Player({
             className={`ctrl-btn mode-btn${repeat !== 'off' ? ' active' : ''}`}
             onClick={onCycleRepeat}
             title={REPEAT_TITLES[repeat]}
-            aria-label="Repetir"
+            aria-label={REPEAT_TITLES[repeat]}
           >
-            {repeat === 'one' ? <RepeatOneIcon /> : <RepeatIcon />}
+            {repeat === 'one' ? <RepeatOneIcon size={18} /> : <RepeatIcon size={18} />}
           </button>
         </div>
         <div className="player-progress">

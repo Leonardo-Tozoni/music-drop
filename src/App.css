@@ -385,6 +385,19 @@
 .ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .mode-btn.active { color: var(--accent); }
 .mode-btn.active:hover { color: var(--accent); }
+/* Dot under an active mode, so on/off reads at a glance even without color */
+.mode-btn { position: relative; }
+.mode-btn.active::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 
 .play-btn {
   width: 40px;

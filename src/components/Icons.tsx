@@ -63,7 +63,7 @@ export function RepeatOneIcon(props: IconProps) {
   return (
     <Svg {...props}>
       <path {...stroke} strokeLinejoin="round" d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3" />
-      <path d="M11.2 10.2l1.3-.9h.9v5.4h-1.2v-4l-.9.6z" />
+      <text x="12" y="15.6" fontSize="10" fontWeight="800" textAnchor="middle" fontFamily="system-ui, sans-serif">1</text>
     </Svg>
   )
 }

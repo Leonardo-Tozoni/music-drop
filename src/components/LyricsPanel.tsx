@@ -10,6 +10,8 @@ import LyricsSync from './LyricsSync'
 interface Props {
   track: Track
   audio: HTMLAudioElement | null
+  // Length of this track's audio; 0 until it has loaded
+  duration: number
   semitones: number
   onClose: () => void
 }
@@ -22,7 +24,7 @@ const LEAD_S = 0.4
 // After the user scrolls the lyrics by hand, wait this long before following the song again
 const MANUAL_SCROLL_PAUSE_MS = 4000
 
-export default function LyricsPanel({ track, audio, semitones, onClose }: Props) {
+export default function LyricsPanel({ track, audio, duration, semitones, onClose }: Props) {
   // Fetched lyrics are kept per track id, so switching songs never shows the previous ones
   const [fetched, setFetched] = useState<{ id: string; raw: string | null; error?: boolean } | null>(null)
   const [retry, setRetry] = useState(0)
@@ -49,8 +51,10 @@ export default function LyricsPanel({ track, audio, semitones, onClose }: Props)
   // without timing are looked up again, since a synced version may be found now
   useEffect(() => {
     if (cached != null && !isUnsynced(cached)) return
+    // LRCLIB matches by length, so a lookup with another song's length finds nothing:
+    // wait until this track's audio has loaded
+    if (!Number.isFinite(duration) || duration <= 0) return
     let cancelled = false
-    const duration = audio && Number.isFinite(audio.duration) ? audio.duration : undefined
     fetchLyrics(track.name, track.band, duration)
       .then((found) => {
         if (cancelled) return
@@ -60,7 +64,7 @@ export default function LyricsPanel({ track, audio, semitones, onClose }: Props)
       })
       .catch(() => { if (!cancelled) setFetched({ id: track.id, raw: null, error: true }) })
     return () => { cancelled = true }
-  }, [track.id, track.name, track.band, cached, audio, retry])
+  }, [track.id, track.name, track.band, cached, duration, retry])
 
   const lyrics = useMemo(() => (raw && raw !== INSTRUMENTAL ? parseLyrics(raw) : null), [raw])
 
