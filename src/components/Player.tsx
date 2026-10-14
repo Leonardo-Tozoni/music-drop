@@ -2,7 +2,11 @@ import { useRef, useState, useEffect } from 'react'
 import type { Track } from '../types'
 import { preloadPitch, setPitch } from '../lib/pitch'
 import { formatSemitones, transposeKey } from '../lib/transpose'
-import { MicIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, VolumeHighIcon, VolumeLowIcon, VolumeMuteIcon } from './Icons'
+import type { RepeatMode } from '../lib/queue'
+import {
+  MicIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, RepeatIcon, RepeatOneIcon, ShuffleIcon,
+  VolumeHighIcon, VolumeLowIcon, VolumeMuteIcon,
+} from './Icons'
 import LyricsPanel from './LyricsPanel'
 
 const MAX_SHIFT = 6
@@ -31,6 +35,18 @@ interface Props {
   onNext: () => void
   hasPrev: boolean
   hasNext: boolean
+  // Restart the song when it ends instead of moving on
+  loop: boolean
+  repeat: RepeatMode
+  shuffle: boolean
+  onCycleRepeat: () => void
+  onToggleShuffle: () => void
+}
+
+const REPEAT_TITLES: Record<RepeatMode, string> = {
+  off: 'Repetir repertório',
+  all: 'Repetir música',
+  one: 'Não repetir',
 }
 
 function formatTime(s: number) {
@@ -42,6 +58,7 @@ function formatTime(s: number) {
 
 export default function Player({
   track, audioUrl, semitones, onSemitonesChange, onPrev, onNext, hasPrev, hasNext,
+  loop, repeat, shuffle, onCycleRepeat, onToggleShuffle,
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const onNextRef = useRef(onNext)
@@ -76,6 +93,11 @@ export default function Player({
     audio.volume = volume
     audio.muted = muted
   }, [volume, muted])
+
+  // With loop set the element restarts by itself and never fires 'ended'
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.loop = loop
+  }, [loop])
 
   // Pitch can also change from the chord sheet while this track plays
   useEffect(() => {
@@ -171,11 +193,27 @@ export default function Player({
       </div>
       <div className="player-center">
         <div className="player-controls">
+          <button
+            className={`ctrl-btn mode-btn${shuffle ? ' active' : ''}`}
+            onClick={onToggleShuffle}
+            title={shuffle ? 'Desativar ordem aleatória' : 'Ordem aleatória'}
+            aria-pressed={shuffle}
+          >
+            <ShuffleIcon />
+          </button>
           <button className="ctrl-btn" onClick={onPrev} disabled={!hasPrev} title="Anterior"><PrevIcon /></button>
           <button className="ctrl-btn play-btn" onClick={togglePlay} title={playing ? 'Pausar' : 'Tocar'}>
             {playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
           </button>
           <button className="ctrl-btn" onClick={onNext} disabled={!hasNext} title="Próxima"><NextIcon /></button>
+          <button
+            className={`ctrl-btn mode-btn${repeat !== 'off' ? ' active' : ''}`}
+            onClick={onCycleRepeat}
+            title={REPEAT_TITLES[repeat]}
+            aria-label="Repetir"
+          >
+            {repeat === 'one' ? <RepeatOneIcon /> : <RepeatIcon />}
+          </button>
         </div>
         <div className="player-progress">
           <span className="time">{formatTime(currentTime)}</span>

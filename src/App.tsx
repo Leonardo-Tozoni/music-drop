@@ -17,11 +17,25 @@ import PlaylistView from './components/PlaylistView'
 import Sidebar from './components/Sidebar'
 import TrackList from './components/TrackList'
 import UploadModal from './components/UploadModal'
+import { neighborIndex, REPEAT_CYCLE, shuffleWithFirst, type RepeatMode } from './lib/queue'
 import { supabase } from './lib/supabase'
 import type { Playlist, PlaylistTrackWithTrack, Track } from './types'
 
 const MAX_SHIFT = 6
 const PITCH_STORAGE_KEY = 'music-drop:pitch'
+const PLAYBACK_STORAGE_KEY = 'music-drop:playback'
+
+function loadPlaybackPrefs(): { repeat: RepeatMode; shuffle: boolean } {
+  try {
+    const stored = JSON.parse(localStorage.getItem(PLAYBACK_STORAGE_KEY) ?? '{}')
+    return {
+      repeat: Object.hasOwn(REPEAT_CYCLE, stored.repeat) ? stored.repeat : 'off',
+      shuffle: stored.shuffle === true,
+    }
+  } catch {
+    return { repeat: 'off', shuffle: false }
+  }
+}
 
 function loadPitchMap(): Record<string, number> {
   try {
@@ -56,6 +70,10 @@ function BandApp({ userId }: { userId: string }) {
   const [viewedPlaylistTracks, setViewedPlaylistTracks] = useState<PlaylistTrackWithTrack[]>([])
   const [queue, setQueue] = useState<Track[]>([])
   const [currentTrackId, setCurrentTrackId] = useState<string | null>(null)
+  // Shuffled copy of the queue, kept even while shuffle is off so turning it on is instant
+  const [shuffledQueue, setShuffledQueue] = useState<Track[]>([])
+  const [playbackPrefs, setPlaybackPrefs] = useState(loadPlaybackPrefs)
+  const { repeat, shuffle } = playbackPrefs
   const [pitchByTrack, setPitchByTrack] = useState<Record<string, number>>(loadPitchMap)
   const [profileName, setProfileName] = useState('')
   const [showUpload, setShowUpload] = useState(false)
@@ -133,8 +151,11 @@ function BandApp({ userId }: { userId: string }) {
     else setViewedPlaylistTracks([])
   }, [selectedPlaylistId, refreshViewedPlaylist])
 
+  const playOrder = shuffle ? shuffledQueue : queue
   const currentTrack = queue.find((t) => t.id === currentTrackId) ?? null
-  const currentIndex = currentTrack ? queue.findIndex((t) => t.id === currentTrackId) : -1
+  const currentIndex = currentTrack ? playOrder.findIndex((t) => t.id === currentTrackId) : -1
+  const nextIndex = neighborIndex(currentIndex, playOrder.length, 1, repeat === 'all')
+  const prevIndex = neighborIndex(currentIndex, playOrder.length, -1, repeat === 'all')
   const audioUrl = currentTrack?.file_path
     ? supabase.storage.from('music').getPublicUrl(currentTrack.file_path).data.publicUrl
     : ''
@@ -152,36 +173,54 @@ function BandApp({ userId }: { userId: string }) {
   }, [])
 
   const handleNext = useCallback(() => {
-    if (currentIndex < queue.length - 1) setCurrentTrackId(queue[currentIndex + 1].id)
-  }, [currentIndex, queue])
+    if (nextIndex >= 0) setCurrentTrackId(playOrder[nextIndex].id)
+  }, [nextIndex, playOrder])
 
   const handlePrev = useCallback(() => {
-    if (currentIndex > 0) setCurrentTrackId(queue[currentIndex - 1].id)
-  }, [currentIndex, queue])
+    if (prevIndex >= 0) setCurrentTrackId(playOrder[prevIndex].id)
+  }, [prevIndex, playOrder])
+
+  const savePlaybackPrefs = (prefs: { repeat: RepeatMode; shuffle: boolean }) => {
+    setPlaybackPrefs(prefs)
+    try { localStorage.setItem(PLAYBACK_STORAGE_KEY, JSON.stringify(prefs)) } catch { /* storage unavailable */ }
+  }
+
+  const cycleRepeat = () => savePlaybackPrefs({ repeat: REPEAT_CYCLE[repeat], shuffle })
+
+  const toggleShuffle = () => {
+    // Fresh order on every activation, starting from the song that is playing
+    if (!shuffle) setShuffledQueue(shuffleWithFirst(queue, currentTrackId))
+    savePlaybackPrefs({ repeat, shuffle: !shuffle })
+  }
+
+  const startQueue = (list: Track[], trackId: string) => {
+    setQueue(list)
+    setShuffledQueue(shuffleWithFirst(list, trackId))
+    setCurrentTrackId(trackId)
+  }
 
   const playable = (list: Track[]) => list.filter((t) => t.status === 'ready' && t.file_path)
 
   const playFromAllTracks = (trackId: string) => {
-    setQueue(playable(tracks))
-    setCurrentTrackId(trackId)
+    startQueue(playable(tracks), trackId)
   }
 
   const playFromPlaylist = (trackId: string) => {
-    setQueue(playable(viewedPlaylistTracks.map((pt) => pt.track)))
-    setCurrentTrackId(trackId)
+    startQueue(playable(viewedPlaylistTracks.map((pt) => pt.track)), trackId)
   }
 
   const handlePlaySetlist = async (playlistId: string) => {
     const list = playable((await fetchPlaylistTracks(playlistId)).map((pt) => pt.track))
     if (list.length === 0) return
-    setQueue(list)
-    setCurrentTrackId(list[0].id)
+    // With shuffle on the setlist starts from a random song instead of always the first
+    const first = shuffle ? list[Math.floor(Math.random() * list.length)] : list[0]
+    startQueue(list, first.id)
   }
 
   const handleDeleteTrack = async (track: Track) => {
     if (track.file_path) await supabase.storage.from('music').remove([track.file_path])
     await supabase.from('tracks').delete().eq('id', track.id)
-    if (currentTrackId === track.id) { setCurrentTrackId(null); setQueue([]) }
+    if (currentTrackId === track.id) { setCurrentTrackId(null); setQueue([]); setShuffledQueue([]) }
     fetchTracks()
     refreshViewedPlaylist()
   }
@@ -366,8 +405,14 @@ function BandApp({ userId }: { userId: string }) {
           onSemitonesChange={(s) => handleSemitonesChange(currentTrack.id, s)}
           onPrev={handlePrev}
           onNext={handleNext}
-          hasPrev={currentIndex > 0}
-          hasNext={currentIndex < queue.length - 1}
+          hasPrev={prevIndex >= 0}
+          hasNext={nextIndex >= 0}
+          // Repeating a one-song queue is the same as repeating that song
+          loop={repeat === 'one' || (repeat === 'all' && playOrder.length === 1)}
+          repeat={repeat}
+          shuffle={shuffle}
+          onCycleRepeat={cycleRepeat}
+          onToggleShuffle={toggleShuffle}
         />
       )}
 

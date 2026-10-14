@@ -383,6 +383,8 @@
 }
 .ctrl-btn:hover { color: var(--text); background: var(--surface-hover); }
 .ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.mode-btn.active { color: var(--accent); }
+.mode-btn.active:hover { color: var(--accent); }
 
 .play-btn {
   width: 40px;
@@ -1255,7 +1257,7 @@
   }
   .player-info { display: none; }
   .player-center, .player-right { display: contents; }
-  .player-controls { grid-area: controls; }
+  .player-controls { grid-area: controls; gap: 2px; }
   .player-progress { grid-area: progress; width: 100%; }
   .pitch-control { grid-area: pitch; justify-content: flex-start; gap: 4px; }
   .pitch-label, .pitch-value small { display: none; }

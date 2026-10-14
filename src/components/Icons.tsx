@@ -43,6 +43,31 @@ export function VolumeMuteIcon(props: IconProps) {
   return <Svg {...props}><Speaker /><path {...stroke} d="M16.5 9.5l5 5M21.5 9.5l-5 5" /></Svg>
 }
 
+export function ShuffleIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path {...stroke} strokeLinejoin="round" d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8C14.3 16 15.5 17 17.5 17H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.4M14.3 8.4C15.1 7.5 16.1 7 17.5 7H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5" />
+    </Svg>
+  )
+}
+
+export function RepeatIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path {...stroke} strokeLinejoin="round" d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3" />
+    </Svg>
+  )
+}
+
+export function RepeatOneIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path {...stroke} strokeLinejoin="round" d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3" />
+      <path d="M11.2 10.2l1.3-.9h.9v5.4h-1.2v-4l-.9.6z" />
+    </Svg>
+  )
+}
+
 export function MenuIcon(props: IconProps) {
   return <Svg {...props}><path {...stroke} d="M4 7h16M4 12h16M4 17h16" /></Svg>
 }
