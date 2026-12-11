@@ -1038,15 +1038,60 @@
   border-radius: var(--radius);
   padding: 20px;
 }
-.chord-sheet.stage {
+.stage-pick { padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+.stage-pick-item {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 17px;
+}
+/* Covers header, menu and player: nothing else on screen during the show */
+.stage {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: 60;
   background: var(--bg);
   overflow-y: auto;
-  padding-bottom: 120px;
+  padding: 0 16px 96px;
 }
-.chord-sheet.stage .chord-text { border: none; background: none; }
+.stage-top {
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: 8px;
+  padding: 10px 0;
+  background: var(--bg);
+}
+.stage-top button { min-width: 44px; min-height: 44px; }
+.stage-select {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0 10px;
+  font-size: 16px;
+}
+.stage-meta { color: var(--text-muted); font-size: 14px; margin: 4px 0 12px; }
+.stage-text { line-height: 1.5; margin: 0; }
+.stage-text.letras { white-space: pre-wrap; font-weight: 600; }
+.stage-text.cifras { white-space: pre; overflow-x: auto; font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace; }
+.stage-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.stage-nav button { flex: 1; min-height: 56px; font-size: 18px; }
 .chord-editor { display: flex; flex-direction: column; gap: 10px; }
 .chord-editor textarea {
   min-height: 420px;

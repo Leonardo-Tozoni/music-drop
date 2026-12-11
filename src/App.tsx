@@ -15,6 +15,7 @@ import ProfileModal from './components/ProfileModal'
 import Player from './components/Player'
 import PlaylistView from './components/PlaylistView'
 import Sidebar from './components/Sidebar'
+import StageView from './components/StageView'
 import TrackList from './components/TrackList'
 import UploadModal from './components/UploadModal'
 import { neighborIndex, REPEAT_CYCLE, shuffleWithFirst, type RepeatMode } from './lib/queue'
@@ -387,6 +388,13 @@ function BandApp({ userId }: { userId: string }) {
                 )
               }
             />
+            {(['letras', 'cifras'] as const).map((mode) => (
+              <Route
+                key={mode}
+                path={`/${mode}/:playlistId?`}
+                element={<StageView mode={mode} playlists={playlists} fetchPlaylistTracks={fetchPlaylistTracks} semitonesFor={semitonesFor} />}
+              />
+            ))}
             <Route path="/agenda" element={<AgendaView userId={userId} playlists={playlists} />} />
             <Route
               path="/agenda/:id"

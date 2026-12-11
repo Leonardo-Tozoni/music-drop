@@ -37,6 +37,12 @@ export default function Sidebar({ playlists, trackCount, onCreatePlaylist, onDel
         <span>🎵 Músicas</span>
         <span className="sidebar-count">{trackCount}</span>
       </NavLink>
+      <NavLink to="/letras" className={itemClass}>
+        <span>🎤 Letras</span>
+      </NavLink>
+      <NavLink to="/cifras" className={itemClass}>
+        <span>🎸 Cifras</span>
+      </NavLink>
 
       <div className="sidebar-section-title">
         <span>Repertórios</span>

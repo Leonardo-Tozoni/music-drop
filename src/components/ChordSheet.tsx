@@ -20,7 +20,6 @@ export default function ChordSheet({ tracks, semitonesFor, onSemitonesChange, on
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
-  const [stage, setStage] = useState(false)
   const [fontSize, setFontSize] = useState(15)
 
   if (!track) return <div className="empty-state">Música não encontrada.</div>
@@ -42,7 +41,7 @@ export default function ChordSheet({ tracks, semitonesFor, onSemitonesChange, on
   }
 
   return (
-    <div className={`chord-sheet${stage ? ' stage' : ''}`}>
+    <div className="chord-sheet">
       <div className="pv-header">
         <div>
           <button className="back-link" onClick={() => (cameFromApp ? navigate(-1) : navigate('/musicas'))}>← Voltar</button>
@@ -61,9 +60,6 @@ export default function ChordSheet({ tracks, semitonesFor, onSemitonesChange, on
             </div>
             <button className="btn-secondary" onClick={() => setFontSize((s) => Math.max(11, s - 2))}>A−</button>
             <button className="btn-secondary" onClick={() => setFontSize((s) => Math.min(32, s + 2))}>A+</button>
-            <button className="btn-secondary" onClick={() => setStage((s) => !s)}>
-              {stage ? 'Sair do palco' : 'Modo palco'}
-            </button>
             <button className="btn-primary" onClick={startEdit}>Editar</button>
           </div>
         )}
